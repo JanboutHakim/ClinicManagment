@@ -1,89 +1,77 @@
-# Clinic Management System
+# Clinic Management API
 
-This project provides a simple clinic management backend built with Spring Boot.  
+A Spring Boot backend for managing clinic appointments, doctor schedules, and patient records. The API supports registration with email verification, JWT authentication, and appointment notifications over WebSocket.
 
-## WebSocket Authentication
+## Features
 
-WebSocket connections to `/ws` now support JWT based authentication. A custom
-`JwtHandshakeInterceptor` extracts the `Authorization` header during the initial
-handshake and creates a `UserPrincipleAuthenticationToken` which is stored in the
-handshake attributes. A `JwtChannelInterceptor` also validates `CONNECT` frames
-so STOMP messages have an authenticated principal.
+- Register users, verify their email with a one-time code, and issue and refresh JWTs.
+- Find available doctor time slots and create, confirm, reschedule, or cancel appointments.
+- Manage doctor profiles, specialisations, services, and schedules.
+- Track patient history, measurements, medication, and lab analyses.
+- Authenticate STOMP connections for real-time notifications.
 
-Clients should include a standard `Authorization: Bearer <token>` header when
-opening the WebSocket connection or sending the STOMP `CONNECT` frame.
+The project uses **Java 21**, **Spring Boot 3.5.0**, **Spring Security**, **Spring Data JPA**, **MySQL**, and the **Maven Wrapper**. The repository also includes a Dockerfile and a Compose configuration for the application and MySQL 8.
 
-## API Overview
+## Run locally
 
-### Authentication
+1. Install JDK 21 and start a local MySQL server. Create a database named `doclib` and a development account with access to it.
+2. Save your local settings in a file outside the repository. Set the JDBC connection, a development JWT signing secret, and the SMTP settings for the email verification flow. Replace every example value before running the application.
 
-- **POST /auth/register**  
-  Registers a new user.  
-  **Request**: `UserDto`  
-  **Response**: Created `UserDto`
+   ```yaml
+   spring:
+     datasource:
+       url: jdbc:mysql://localhost:3306/doclib
+       username: YOUR_LOCAL_DB_USER
+       password: YOUR_LOCAL_DB_PASSWORD
+     security:
+       jwt:
+         secret-key: YOUR_LOCAL_JWT_SIGNING_SECRET
+     mail:
+       host: YOUR_SMTP_HOST
+       port: 587
+       username: YOUR_SMTP_USER
+       password: YOUR_SMTP_PASSWORD
+   ```
 
-- **POST /auth/login**  
-  Logs in a user.  
-  **Request**: `LoginRequest`  
-  **Response**: `TokenResponse`
+3. From the repository root, point Spring Boot at that configuration file and start the application.
 
-- **POST /auth/refresh**  
-  Refreshes JWT token.  
-  **Request**: `RefreshTokenRequest`  
-  **Response**: `TokenResponse`
+   ```bash
+   export SPRING_CONFIG_ADDITIONAL_LOCATION='file:/path/to/clinic-local.yaml'
+   sh ./mvnw spring-boot:run
+   ```
 
-### Doctors
+   ```powershell
+   $env:SPRING_CONFIG_ADDITIONAL_LOCATION = 'file:C:/path/to/clinic-local.yaml'
+   .\mvnw.cmd spring-boot:run
+   ```
 
-- **GET /doctors/{id}**  
-  Get doctor details.  
-  **Response**: `DoctorDto`
+The API listens on `http://localhost:8080`. Use synthetic patient records and a development mail account for local testing.
 
-- **PUT /doctors/{id}/address**  
-  Update doctor address.  
-  **Request**: `AddressDto`  
-  **Response**: Updated `DoctorDto`
+## API examples
 
-- **POST /doctors/{id}/specializations**  
-  Add specializations.  
-  **Request**: `SpecializationsDto`  
-  **Response**: Updated `DoctorDto`
+| Request | Purpose |
+| --- | --- |
+| `POST /auth/register` | Register a user and start email verification |
+| `POST /auth/verify-otp` | Verify the one-time email code |
+| `POST /auth/login` | Sign in and receive tokens |
+| `POST /auth/refresh` | Refresh tokens |
+| `GET /doctors/{id}` | View a doctor profile |
+| `GET /appointments/doctor/{doctorId}/available-slots` | View available appointment times |
+| `POST /appointments/{id}` | Create an appointment |
+| `PUT /appointments/{id}/reschedule/{appointmentId}` | Reschedule an appointment |
+| `GET /patients/{id}` | View a patient record |
 
-- ... _(More endpoints covered in full documentation)_
+See the [full API documentation](./Full_API_Documentation.pdf) for additional routes and request and response examples.
 
-### Appointments
+### WebSocket authentication
 
-- **POST /appointments/{id}**  
-  Create an appointment.  
-  **Request**: `AppointmentDto`  
-  **Response**: Created `AppointmentDto`
+The WebSocket endpoint is `/ws`. Send `Authorization: Bearer <token>` during the handshake or on the STOMP `CONNECT` frame. The broker supports `/queue` and `/topic` destinations, and application messages use `/app`.
 
-- **GET /appointments/{id}/date-range**  
-  Get appointments in a date range.  
-  **Request**: `LocalDateTimeBlock`  
-  **Response**: List of `AppointmentDto`
+## Source layout
 
-### Patients
-
-- **PUT /patients/{patientId}/drugs/{drugId}**  
-  Update patient drug.  
-  **Request**: `PatientDrugDto`  
-  **Response**: Updated `PatientDto`
-
-- **PUT /patients/{patientId}/analyses/{analyseId}**  
-  Update patient analysis.  
-  **Request**: `AnalyseDto`  
-  **Response**: Updated `PatientDto`
-
-## Full API Documentation
-
-See [`Full_API_Documentation.pdf`](./Full_API_Documentation.pdf) for a comprehensive list of all available endpoints, request/response structures, and example JSON shapes.
-## Docker
-
-A `Dockerfile` and `docker-compose.yml` are provided to run the application with MySQL.
-Build and start both containers using:
-
-```bash
-docker-compose up --build
-```
-
-This will expose the API on [http://localhost:8080](http://localhost:8080) and persist uploads to the `uploads` directory on the host.
+| Directory | Contents |
+| --- | --- |
+| [`controllers`](./src/main/java/com/example/DocLib/controllers) | HTTP endpoints |
+| [`services`](./src/main/java/com/example/DocLib/services) | Clinic and notification workflows |
+| [`repositories`](./src/main/java/com/example/DocLib/repositories) | Database access |
+| [`security`](./src/main/java/com/example/DocLib/security) | JWT and WebSocket authentication |
